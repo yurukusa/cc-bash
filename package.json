@@ -1,0 +1,33 @@
+{
+  "name": "cc-bash",
+  "version": "1.0.0",
+  "description": "See which shell commands Claude Code runs most. Find Bash calls that should use Read, Glob, or Grep instead.",
+  "bin": {
+    "cc-bash": "cli.mjs"
+  },
+  "type": "module",
+  "keywords": [
+    "claude-code",
+    "claude",
+    "ai",
+    "bash",
+    "shell",
+    "analytics",
+    "productivity",
+    "debugging"
+  ],
+  "author": "yurukusa",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yurukusa/cc-bash.git"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "files": [
+    "cli.mjs",
+    "README.md",
+    "LICENSE"
+  ]
+}

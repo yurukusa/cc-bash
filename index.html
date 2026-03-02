@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>cc-bash — Shell Command Breakdown for Claude Code</title>
+  <meta name="description" content="See which shell commands Claude Code runs most. 31% of Bash calls could use Read, Glob, or Grep instead. Drag in your ~/.claude folder.">
+  <meta property="og:title" content="cc-bash — Shell Command Breakdown">
+  <meta property="og:description" content="Claude Code ran `cat` 5,175 times. The Read tool exists for a reason.">
+  <meta property="og:url" content="https://yurukusa.github.io/cc-bash/">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:site" content="@yurukusa_dev">
+  <style>
+    :root {
+      --bg: #0d1117; --surface: #161b22; --border: #30363d;
+      --text: #e6edf3; --muted: #8b949e;
+      --red: #ff7b72; --green: #56d364; --yellow: #e3b341;
+      --cyan: #58d8f0; --orange: #ffa657;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, sans-serif; min-height: 100vh; }
+    .container { max-width: 800px; margin: 0 auto; padding: 48px 20px; }
+    h1 { font-size: 2rem; font-weight: 800; color: var(--yellow); margin-bottom: 8px; font-family: monospace; }
+    .subtitle { color: var(--muted); margin-bottom: 40px; }
+    .drop-zone {
+      border: 2px dashed var(--border); border-radius: 14px; padding: 48px 32px;
+      text-align: center; cursor: pointer; transition: border-color 0.2s, background 0.2s;
+      margin-bottom: 32px;
+    }
+    .drop-zone:hover, .drop-zone.drag-over { border-color: var(--yellow); background: rgba(227,179,65,0.04); }
+    .drop-zone-icon { font-size: 2.5rem; margin-bottom: 12px; }
+    .drop-zone-title { font-size: 1.1rem; font-weight: 600; margin-bottom: 6px; }
+    .drop-zone-sub { font-size: 0.85rem; color: var(--muted); }
+    .btn { background: var(--yellow); color: #0d1117; border: none; padding: 10px 20px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 0.9rem; margin-top: 16px; }
+    #fileInput { display: none; }
+    .result { display: none; }
+    .result.visible { display: block; }
+    .stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 28px; }
+    .stat { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 20px; text-align: center; }
+    .stat-n { font-size: 1.8rem; font-weight: 800; font-family: monospace; }
+    .stat-n.yellow { color: var(--yellow); }
+    .stat-n.red { color: var(--red); }
+    .stat-n.cyan { color: var(--cyan); }
+    .stat-l { font-size: 0.75rem; color: var(--muted); margin-top: 4px; }
+    .section { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 24px; margin-bottom: 20px; }
+    .section-title { font-size: 0.75rem; color: var(--muted); font-weight: 600; letter-spacing: 0.5px; margin-bottom: 16px; }
+    .cmd-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; font-size: 0.85rem; }
+    .cmd-name { font-family: monospace; width: 140px; flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .cmd-name.anti { color: var(--red); }
+    .cmd-name.normal { color: var(--text); }
+    .bar-wrap { flex: 1; background: #010409; border-radius: 4px; height: 8px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 4px; transition: width 0.4s; }
+    .bar-fill.normal { background: var(--yellow); }
+    .bar-fill.anti { background: var(--red); }
+    .cmd-count { width: 56px; text-align: right; font-family: monospace; font-size: 0.78rem; color: var(--muted); }
+    .alt-badge { font-size: 0.7rem; color: var(--muted); white-space: nowrap; }
+    .anti-section { background: rgba(255,123,114,0.06); border: 1px solid rgba(255,123,114,0.2); border-radius: 12px; padding: 24px; margin-bottom: 20px; }
+    .anti-row { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 0.88rem; }
+    .anti-row:last-child { border-bottom: none; }
+    .anti-cmd { font-family: monospace; color: var(--red); font-weight: 700; }
+    .anti-tool { color: var(--cyan); font-family: monospace; font-size: 0.82rem; }
+    .anti-count { color: var(--muted); font-family: monospace; font-size: 0.82rem; }
+    .note { font-size: 0.78rem; color: var(--muted); margin-top: 16px; border-top: 1px solid var(--border); padding-top: 12px; }
+    .progress { color: var(--muted); font-size: 0.88rem; text-align: center; padding: 20px; }
+    footer { text-align: center; color: var(--muted); font-size: 0.78rem; margin-top: 48px; }
+    footer a { color: var(--cyan); text-decoration: none; }
+    @media (max-width: 480px) {
+      .stat-grid { grid-template-columns: 1fr 1fr; }
+      .cmd-name { width: 100px; }
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <h1>cc-bash</h1>
+  <p class="subtitle">See which shell commands Claude Code runs most — and which ones should use a dedicated tool instead.</p>
+
+  <div class="drop-zone" id="dropZone">
+    <div class="drop-zone-icon">🐚</div>
+    <div class="drop-zone-title">Drop your <code>~/.claude</code> folder here</div>
+    <div class="drop-zone-sub">Or click to browse — nothing is uploaded</div>
+    <button class="btn" onclick="document.getElementById('fileInput').click()">Select folder</button>
+  </div>
+  <input type="file" id="fileInput" webkitdirectory multiple>
+
+  <div class="progress" id="progress" style="display:none">Analyzing bash calls...</div>
+
+  <div class="result" id="result">
+    <div class="stat-grid">
+      <div class="stat"><div class="stat-n yellow" id="statTotal">—</div><div class="stat-l">Total Bash calls</div></div>
+      <div class="stat"><div class="stat-n red" id="statAnti">—</div><div class="stat-l">Could use dedicated tool</div></div>
+      <div class="stat"><div class="stat-n cyan" id="statUniq">—</div><div class="stat-l">Unique commands</div></div>
+    </div>
+
+    <div class="anti-section">
+      <div class="section-title">⚠ COMMANDS WITH DEDICATED TOOL ALTERNATIVES</div>
+      <div id="antiRows"></div>
+      <div class="note">These commands work, but Read/Glob/Grep/Edit give Claude better context and user visibility.</div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">▸ TOP SHELL COMMANDS</div>
+      <div id="cmdRows"></div>
+    </div>
+  </div>
+
+  <footer>
+    <p>Part of <a href="https://yurukusa.github.io/cc-toolkit/">cc-toolkit</a> — 60 free tools for Claude Code</p>
+    <p style="margin-top:6px;"><a href="https://github.com/yurukusa/cc-bash">GitHub</a> · <code>npx cc-bash</code></p>
+  </footer>
+</div>
+
+<script>
+const ANTI_PATTERNS = {
+  cat: 'Read', head: 'Read', tail: 'Read',
+  ls: 'Glob', find: 'Glob',
+  grep: 'Grep', rg: 'Grep',
+  sed: 'Edit', awk: 'Edit',
+};
+
+function extractRoot(cmd) {
+  if (!cmd) return null;
+  const trimmed = cmd.trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith('#')) return '#(comment)';
+  let parts = trimmed.split(/\s+/);
+  let root = parts[0];
+  if (['sudo', 'env', 'time', 'nice'].includes(root) && parts.length > 1) {
+    root = parts[1];
+    if (root.startsWith('-')) root = parts[2] || root;
+  }
+  root = root.replace(/^.*\//, '');
+  return root ? root.slice(0, 40) : null;
+}
+
+function fmtN(n) {
+  return n.toLocaleString();
+}
+
+async function processFiles(files) {
+  document.getElementById('progress').style.display = 'block';
+  document.getElementById('result').classList.remove('visible');
+
+  const jsonlFiles = [...files].filter(f =>
+    f.name.endsWith('.jsonl') && f.webkitRelativePath.includes('/projects/')
+  );
+
+  const cmdCounts = {};
+  let totalBash = 0;
+
+  for (let i = 0; i < jsonlFiles.length; i++) {
+    if (i % 50 === 0) {
+      document.getElementById('progress').textContent = `Analyzing ${i}/${jsonlFiles.length} files...`;
+      await new Promise(r => setTimeout(r, 0));
+    }
+    const f = jsonlFiles[i];
+    try {
+      const text = await f.text();
+      const lines = text.split('\n').filter(l => l.includes('"Bash"') && l.includes('"tool_use"'));
+      for (const line of lines) {
+        let data;
+        try { data = JSON.parse(line); } catch { continue; }
+        const msg = data.message || data;
+        if (!msg || !Array.isArray(msg.content)) continue;
+        for (const item of msg.content) {
+          if (!item || item.type !== 'tool_use' || item.name !== 'Bash') continue;
+          const cmd = (item.input || {}).command || '';
+          const root = extractRoot(cmd);
+          if (root) {
+            cmdCounts[root] = (cmdCounts[root] || 0) + 1;
+            totalBash++;
+          }
+        }
+      }
+    } catch {}
+  }
+
+  document.getElementById('progress').style.display = 'none';
+  renderResult(totalBash, cmdCounts);
+}
+
+function renderResult(totalBash, cmdCounts) {
+  // Separate anti-patterns
+  const antiCmds = {}, regularCmds = {};
+  for (const [cmd, n] of Object.entries(cmdCounts)) {
+    if (ANTI_PATTERNS[cmd]) antiCmds[cmd] = n;
+    else regularCmds[cmd] = n;
+  }
+  const antiTotal = Object.values(antiCmds).reduce((s, v) => s + v, 0);
+  const uniqueCmds = Object.keys(cmdCounts).filter(k => k !== '#(comment)').length;
+
+  document.getElementById('statTotal').textContent = totalBash.toLocaleString();
+  document.getElementById('statAnti').textContent = antiTotal.toLocaleString() + ' (' + (totalBash > 0 ? (antiTotal/totalBash*100).toFixed(1) : 0) + '%)';
+  document.getElementById('statUniq').textContent = uniqueCmds.toLocaleString();
+
+  // Anti-patterns table
+  const antiList = Object.entries(antiCmds).sort((a, b) => b[1] - a[1]);
+  document.getElementById('antiRows').innerHTML = antiList.map(([cmd, n]) => `
+    <div class="anti-row">
+      <span class="anti-cmd">${cmd}</span>
+      <span class="anti-count">${fmtN(n)} calls</span>
+      <span class="anti-tool">→ ${ANTI_PATTERNS[cmd]}</span>
+    </div>
+  `).join('') || '<div style="color:var(--muted)">No anti-patterns found 🎉</div>';
+
+  // Top commands
+  const topList = Object.entries(cmdCounts)
+    .filter(([k]) => k !== '#(comment)')
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 20);
+  const maxN = topList.length > 0 ? topList[0][1] : 1;
+  document.getElementById('cmdRows').innerHTML = topList.map(([cmd, n]) => {
+    const isAnti = !!ANTI_PATTERNS[cmd];
+    const cls = isAnti ? 'anti' : 'normal';
+    const altLabel = isAnti ? `<span class="alt-badge">→ ${ANTI_PATTERNS[cmd]}</span>` : '';
+    return `<div class="cmd-row">
+      <div class="cmd-name ${cls}" title="${cmd}">${cmd}</div>
+      <div class="bar-wrap"><div class="bar-fill ${cls}" style="width:${Math.round(n/maxN*100)}%"></div></div>
+      <div class="cmd-count">${fmtN(n)}</div>
+      ${altLabel}
+    </div>`;
+  }).join('') || '<div style="color:var(--muted)">No bash calls found</div>';
+
+  document.getElementById('result').classList.add('visible');
+}
+
+const dz = document.getElementById('dropZone');
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag-over'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('drag-over'));
+dz.addEventListener('drop', e => {
+  e.preventDefault(); dz.classList.remove('drag-over');
+  if (e.dataTransfer.files.length) processFiles(e.dataTransfer.files);
+});
+document.getElementById('fileInput').addEventListener('change', e => {
+  if (e.target.files.length) processFiles(e.target.files);
+});
+</script>
+</body>
+</html>
