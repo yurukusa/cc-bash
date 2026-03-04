@@ -67,4 +67,4 @@ Dedicated tools give users better visibility into what Claude is doing and avoid
 
 ## Part of cc-toolkit
 
-One of [60 free tools](https://yurukusa.github.io/cc-toolkit/) for Claude Code users.
+One of [104 free tools](https://yurukusa.github.io/cc-toolkit/) for Claude Code users.
