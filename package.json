@@ -1,5 +1,5 @@
 {
-  "name": "cc-bash",
+  "name": "@yurukusa/cc-bash",
   "version": "1.0.0",
   "description": "See which shell commands Claude Code runs most. Find Bash calls that should use Read, Glob, or Grep instead.",
   "bin": {
